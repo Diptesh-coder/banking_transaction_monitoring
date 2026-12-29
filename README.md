@@ -39,19 +39,16 @@ python app.py
 
 Open `http://localhost:8000`. Set `DATABASE_URL` to connect to another PostgreSQL instance. The dashboard is public read-only; signing in as `admin` with `ADMIN_PASSWORD` enables editing.
 
-## Public deployment on Render
+## Public deployment on Vercel
 
-The included `render.yaml` defines an always-on Render web service and persistent managed PostgreSQL database. To deploy:
+The project includes Vercel's Python Function configuration in `vercel.json`. The Flask dashboard is public and read-only; only an administrator can edit data.
 
-1. Click the button below and sign in to Render:
+1. Sign in to [Vercel](https://vercel.com/new) and import this GitHub repository.
+2. Connect a PostgreSQL provider, such as the [Neon integration for Vercel](https://vercel.com/marketplace/neon), and add its pooled connection string as `DATABASE_URL` for the Production environment.
+3. Add `ADMIN_USERNAME` (default: `admin`), a long unique `ADMIN_PASSWORD`, a random `SECRET_KEY`, and `SESSION_COOKIE_SECURE=true` as Production environment variables. Do not commit these values.
+4. Deploy the project and open the `.vercel.app` URL shown in Vercel.
 
-   [![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/Diptesh-coder/banking_transaction_monitoring)
-
-2. Apply the `render.yaml` Blueprint.
-3. Enter a long, unique `ADMIN_PASSWORD` when prompted. Render generates the Flask `SECRET_KEY`.
-4. Wait for the first deploy to finish, then open the public `onrender.com` service URL from the Render dashboard.
-
-The pre-deploy initializer loads the fictional sample data only when the database is empty. Later deploys preserve edits. The paid Render web and database plans keep the app always on and database data persistent; hosting charges apply.
+On its first request, the app initializes an empty database with the fictional sample data. Initialization is guarded by a PostgreSQL advisory lock and skips existing tables, so later deployments preserve edits. Vercel serves the app as serverless functions; the deployment URL remains public while the function may scale down between requests. PostgreSQL data persists with the database provider, subject to that provider's plan and limits.
 
 ## Analysis included
 

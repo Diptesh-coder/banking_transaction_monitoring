@@ -1,0 +1,7 @@
+{
+  "functions": {
+    "app.py": {
+      "includeFiles": "{templates/**,banking_transaction_monitoring.sql}"
+    }
+  }
+}

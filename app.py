@@ -6,6 +6,8 @@ from functools import wraps
 import psycopg
 from flask import Flask, abort, flash, redirect, render_template, request, session, url_for
 
+from database import DATABASE_URL, initialize_database
+
 
 app = Flask(__name__)
 app.config["SECRET_KEY"] = os.getenv("SECRET_KEY", "local-educational-dashboard")
@@ -15,10 +17,6 @@ app.config.update(
     SESSION_COOKIE_SECURE=os.getenv("SESSION_COOKIE_SECURE", "false").lower() == "true",
 )
 
-DATABASE_URL = os.getenv(
-    "DATABASE_URL",
-    "postgresql://postgres:postgres@localhost:54329/transaction_monitoring",
-)
 ADMIN_USERNAME = os.getenv("ADMIN_USERNAME", "admin")
 ADMIN_PASSWORD = os.getenv("ADMIN_PASSWORD")
 
@@ -41,6 +39,11 @@ def admin_required(view):
         return view(*args, **kwargs)
 
     return wrapped
+
+
+@app.before_request
+def ensure_database_initialized():
+    initialize_database()
 
 
 def fetch_all(query, params=None):
