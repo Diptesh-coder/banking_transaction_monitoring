@@ -1,6 +1,6 @@
 # Banking Transaction Monitoring & Risk Analysis System
 
-**Tech:** PostgreSQL, SQL
+**Tech:** Streamlit, PostgreSQL, SQL
 **Type:** Educational portfolio project
 **Data:** Entirely fictional sample data
 
@@ -25,30 +25,39 @@ It demonstrates relational database design, joins, aggregation, CTEs, window fun
 4. Execute the script from top to bottom.
 5. Explore the 20 result sets and review-queue queries.
 
-## Browser dashboard
+## Run locally
 
-Start the dashboard against the local PostgreSQL database:
+Start the Streamlit dashboard with a PostgreSQL connection:
 
 ```bash
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
+export DATABASE_URL='postgresql://postgres:postgres@localhost:54329/transaction_monitoring'
 export ADMIN_PASSWORD='choose-a-long-local-password'
-python app.py
+streamlit run streamlit_app.py
 ```
 
-Open `http://localhost:8000`. Set `DATABASE_URL` to connect to another PostgreSQL instance. The dashboard is public read-only; signing in as `admin` with `ADMIN_PASSWORD` enables editing.
+Open the local URL printed by Streamlit. On an empty database, the app initializes the fictional sample data automatically. The dashboard is read-only for visitors; sign in in the sidebar with `ADMIN_USERNAME` (default `admin`) and `ADMIN_PASSWORD` to edit data.
 
-## Public deployment on Vercel
+## Public deployment on Streamlit Community Cloud
 
-The project includes Vercel's Python Function configuration in `vercel.json`. The Flask dashboard is public and read-only; only an administrator can edit data.
+The repository is ready to deploy from GitHub:
 
-1. Sign in to [Vercel](https://vercel.com/new) and import this GitHub repository.
-2. Connect a PostgreSQL provider, such as the [Neon integration for Vercel](https://vercel.com/marketplace/neon), and add its pooled connection string as `DATABASE_URL` for the Production environment.
-3. Add `ADMIN_USERNAME` (default: `admin`), a long unique `ADMIN_PASSWORD`, a random `SECRET_KEY`, and `SESSION_COOKIE_SECURE=true` as Production environment variables. Do not commit these values.
-4. Deploy the project and open the `.vercel.app` URL shown in Vercel.
+1. Create a persistent PostgreSQL database with a provider such as [Neon](https://neon.tech/). Copy its connection string.
+2. Sign in to [Streamlit Community Cloud](https://share.streamlit.io/) with GitHub and select **Create app**.
+3. Choose repository `Diptesh-coder/banking_transaction_monitoring`, branch `main`, and main file path `streamlit_app.py`.
+4. Open **Advanced settings → Secrets** and paste:
 
-On its first request, the app initializes an empty database with the fictional sample data. Initialization is guarded by a PostgreSQL advisory lock and skips existing tables, so later deployments preserve edits. Vercel serves the app as serverless functions; the deployment URL remains public while the function may scale down between requests. PostgreSQL data persists with the database provider, subject to that provider's plan and limits.
+   ```toml
+   DATABASE_URL = "paste-your-PostgreSQL-connection-string"
+   ADMIN_USERNAME = "admin"
+   ADMIN_PASSWORD = "choose-a-long-unique-password"
+   ```
+
+5. Deploy. Streamlit shows the public `streamlit.app` URL when the app is ready.
+
+The first request initializes the sample data only if the database is empty. A PostgreSQL advisory lock prevents simultaneous initializations, and later app restarts preserve edits. The app can sleep after inactivity on Community Cloud, but its URL remains available; PostgreSQL persistence and limits depend on your database provider's plan. Keep secrets in Streamlit's Secrets settings, never in GitHub.
 
 ## Analysis included
 
