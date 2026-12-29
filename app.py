@@ -1,16 +1,46 @@
+import hmac
 import os
+import secrets
+from functools import wraps
 
 import psycopg
-from flask import Flask, flash, redirect, render_template, request
+from flask import Flask, abort, flash, redirect, render_template, request, session, url_for
 
 
 app = Flask(__name__)
 app.config["SECRET_KEY"] = os.getenv("SECRET_KEY", "local-educational-dashboard")
+app.config.update(
+    SESSION_COOKIE_HTTPONLY=True,
+    SESSION_COOKIE_SAMESITE="Lax",
+    SESSION_COOKIE_SECURE=os.getenv("SESSION_COOKIE_SECURE", "false").lower() == "true",
+)
 
 DATABASE_URL = os.getenv(
     "DATABASE_URL",
     "postgresql://postgres:postgres@localhost:54329/transaction_monitoring",
 )
+ADMIN_USERNAME = os.getenv("ADMIN_USERNAME", "admin")
+ADMIN_PASSWORD = os.getenv("ADMIN_PASSWORD")
+
+
+@app.context_processor
+def inject_template_security():
+    token = session.setdefault("_csrf_token", secrets.token_urlsafe(32))
+    return {"csrf_token": token, "is_admin": session.get("is_admin", False)}
+
+
+def admin_required(view):
+    @wraps(view)
+    def wrapped(*args, **kwargs):
+        if not session.get("is_admin"):
+            return redirect(url_for("login"))
+        submitted_token = request.form.get("csrf_token", "")
+        session_token = session.get("_csrf_token", "")
+        if not submitted_token or not hmac.compare_digest(submitted_token, session_token):
+            abort(400, description="Invalid or missing form token.")
+        return view(*args, **kwargs)
+
+    return wrapped
 
 
 def fetch_all(query, params=None):
@@ -125,7 +155,39 @@ def dashboard():
     )
 
 
+@app.route("/login", methods=["GET", "POST"])
+def login():
+    if request.method == "POST":
+        submitted_token = request.form.get("csrf_token", "")
+        session_token = session.get("_csrf_token", "")
+        if not submitted_token or not hmac.compare_digest(submitted_token, session_token):
+            abort(400, description="Invalid or missing form token.")
+        username = request.form.get("username", "")
+        password = request.form.get("password", "")
+        if ADMIN_PASSWORD and hmac.compare_digest(
+            username.encode("utf-8"), ADMIN_USERNAME.encode("utf-8")
+        ) and hmac.compare_digest(
+            password.encode("utf-8"), ADMIN_PASSWORD.encode("utf-8")
+        ):
+            session.clear()
+            session["is_admin"] = True
+            session["_csrf_token"] = secrets.token_urlsafe(32)
+            flash("Signed in. Data editing is enabled.")
+            return redirect("/")
+        flash("Admin login is not configured or the credentials are incorrect.")
+    return render_template("login.html")
+
+
+@app.post("/logout")
+@admin_required
+def logout():
+    session.clear()
+    flash("Signed out.")
+    return redirect("/")
+
+
 @app.post("/customers/<int:customer_id>")
+@admin_required
 def update_customer(customer_id):
     execute(
         """
@@ -146,6 +208,7 @@ def update_customer(customer_id):
 
 
 @app.post("/accounts/<int:account_id>")
+@admin_required
 def update_account(account_id):
     execute(
         """
@@ -165,6 +228,7 @@ def update_account(account_id):
 
 
 @app.post("/accounts")
+@admin_required
 def create_account():
     execute(
         """
@@ -183,6 +247,7 @@ def create_account():
 
 
 @app.post("/transactions/<int:transaction_id>")
+@admin_required
 def update_transaction(transaction_id):
     execute(
         """
@@ -203,6 +268,7 @@ def update_transaction(transaction_id):
 
 
 @app.post("/transactions")
+@admin_required
 def create_transaction():
     execute(
         """
@@ -224,6 +290,7 @@ def create_transaction():
 
 
 @app.post("/transactions/<int:transaction_id>/delete")
+@admin_required
 def delete_transaction(transaction_id):
     execute("DELETE FROM risk_flags WHERE transaction_id=%s", (transaction_id,))
     execute("DELETE FROM transactions WHERE transaction_id=%s", (transaction_id,))
@@ -232,6 +299,7 @@ def delete_transaction(transaction_id):
 
 
 @app.post("/risk-flags/<int:flag_id>")
+@admin_required
 def update_risk_flag(flag_id):
     execute(
         """

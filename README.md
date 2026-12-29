@@ -33,11 +33,25 @@ Start the dashboard against the local PostgreSQL database:
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
+export ADMIN_PASSWORD='choose-a-long-local-password'
 python app.py
 ```
 
-Open `http://localhost:8000`. Set `DATABASE_URL` to connect to another PostgreSQL instance.
-For deployments beyond local learning use, set a private `SECRET_KEY` environment variable.
+Open `http://localhost:8000`. Set `DATABASE_URL` to connect to another PostgreSQL instance. The dashboard is public read-only; signing in as `admin` with `ADMIN_PASSWORD` enables editing.
+
+## Public deployment on Render
+
+The included `render.yaml` defines an always-on Render web service and persistent managed PostgreSQL database. To deploy:
+
+1. Click the button below and sign in to Render:
+
+   [![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/Diptesh-coder/banking_transaction_monitoring)
+
+2. Apply the `render.yaml` Blueprint.
+3. Enter a long, unique `ADMIN_PASSWORD` when prompted. Render generates the Flask `SECRET_KEY`.
+4. Wait for the first deploy to finish, then open the public `onrender.com` service URL from the Render dashboard.
+
+The pre-deploy initializer loads the fictional sample data only when the database is empty. Later deploys preserve edits. The paid Render web and database plans keep the app always on and database data persistent; hosting charges apply.
 
 ## Analysis included
 

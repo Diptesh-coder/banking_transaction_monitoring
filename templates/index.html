@@ -31,11 +31,25 @@
     textarea { min-height:70px; resize:vertical; } button { cursor:pointer; background:#183451; border-color:#345b80; font-weight:700; } button.danger { background:#4a252b; border-color:#7a3e47; }
     .actions { display:flex; gap:8px; } .create-form { margin:12px 0 18px; padding:12px; border:1px solid var(--line); border-radius:8px; }
     .create-form form { grid-template-columns:repeat(6,minmax(120px,1fr)); }
+    .header-actions { display:flex; align-items:center; gap:18px; }
+    .header-actions form { width:auto; margin:0; }
+    .header-actions button { width:auto; }
+    a { color:var(--cyan); text-decoration:none; }
     @media(max-width:900px) { .grid{grid-template-columns:1fr 1fr} .panels{grid-template-columns:1fr} .wide{grid-column:auto} main{padding:20px} header{padding:20px} }
   </style>
 </head>
 <body>
-  <header><h1>Banking Transaction Monitor</h1><span class="metric">Live PostgreSQL data</span></header>
+  <header>
+    <h1>Banking Transaction Monitor</h1>
+    <div class="header-actions">
+      <span class="metric">Live PostgreSQL data</span>
+      {% if is_admin %}
+      <form method="post" action="/logout"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button type="submit">Sign out</button></form>
+      {% else %}
+      <a href="/login">Admin sign in</a>
+      {% endif %}
+    </div>
+  </header>
   <main>
     {% with messages = get_flashed_messages() %}
       {% if messages %}{% for message in messages %}<div class="flash">{{ message }}</div>{% endfor %}{% endif %}
@@ -72,12 +86,14 @@
       </div>
     </section>
     <section class="card management">
+      {% if is_admin %}
       <h2>Data management</h2>
       <details>
         <summary>Customers</summary>
         <div class="editor">
           {% for row in customer_records %}
           <form method="post" action="/customers/{{ row.customer_id }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
             <div><label>Customer ID</label><input value="{{ row.customer_id }}" disabled></div>
             <div><label>Full name</label><input name="full_name" value="{{ row.full_name }}" required></div>
             <div><label>Email</label><input name="email" type="email" value="{{ row.email or '' }}"></div>
@@ -95,6 +111,7 @@
         <div class="editor">
           <div class="create-form">
             <form method="post" action="/accounts">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
               <div><label>Account ID</label><input name="account_id" type="number" required></div>
               <div><label>Customer</label><select name="customer_id">{% for c in customer_records %}<option value="{{ c.customer_id }}">{{ c.full_name }}</option>{% endfor %}</select></div>
               <div><label>Type</label><select name="account_type"><option>SAVINGS</option><option>CURRENT</option></select></div>
@@ -106,6 +123,7 @@
           </div>
           {% for row in account_records %}
           <form method="post" action="/accounts/{{ row.account_id }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
             <div><label>Account ID</label><input value="{{ row.account_id }}" disabled></div>
             <div><label>Customer</label><select name="customer_id">{% for c in customer_records %}<option value="{{ c.customer_id }}" {% if c.customer_id == row.customer_id %}selected{% endif %}>{{ c.full_name }}</option>{% endfor %}</select></div>
             <div><label>Type</label><select name="account_type"><option {% if row.account_type == 'SAVINGS' %}selected{% endif %}>SAVINGS</option><option {% if row.account_type == 'CURRENT' %}selected{% endif %}>CURRENT</option></select></div>
@@ -122,6 +140,7 @@
         <div class="editor">
           <div class="create-form">
             <form method="post" action="/transactions">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
               <div><label>Transaction ID</label><input name="transaction_id" type="number" required></div>
               <div><label>Account</label><select name="account_id">{% for a in account_records %}<option value="{{ a.account_id }}">{{ a.account_id }}</option>{% endfor %}</select></div>
               <div><label>Timestamp</label><input name="transaction_ts" type="datetime-local" required></div>
@@ -135,6 +154,7 @@
           </div>
           {% for row in transaction_records %}
           <form method="post" action="/transactions/{{ row.transaction_id }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
             <div><label>Transaction ID</label><input value="{{ row.transaction_id }}" disabled></div>
             <div><label>Account</label><select name="account_id">{% for a in account_records %}<option value="{{ a.account_id }}" {% if a.account_id == row.account_id %}selected{% endif %}>{{ a.account_id }}</option>{% endfor %}</select></div>
             <div><label>Timestamp</label><input name="transaction_ts" type="datetime-local" value="{{ row.transaction_ts.strftime('%Y-%m-%dT%H:%M') }}" required></div>
@@ -153,6 +173,7 @@
         <div class="editor">
           {% for row in risk_records %}
           <form method="post" action="/risk-flags/{{ row.flag_id }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
             <div><label>Flag ID</label><input value="{{ row.flag_id }}" disabled></div>
             <div><label>Transaction</label><input name="transaction_id" type="number" value="{{ row.transaction_id }}" required></div>
             <div><label>Flag type</label><input name="flag_type" value="{{ row.flag_type }}" required></div>
@@ -163,6 +184,10 @@
           {% endfor %}
         </div>
       </details>
+      {% else %}
+      <h2>Data editing</h2>
+      <p class="metric">This dashboard is public and read-only. Sign in with an administrator account to edit records.</p>
+      {% endif %}
     </section>
   </main>
 </body>
