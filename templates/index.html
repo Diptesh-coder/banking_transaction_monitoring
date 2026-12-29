@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Transaction Monitoring</title>
+  <style>
+    :root { color-scheme: dark; --bg:#09111f; --panel:#111d2e; --line:#25364d; --text:#eef4ff; --muted:#9fb0c7; --cyan:#5ee7d7; --amber:#f7c873; --red:#ff8989; }
+    * { box-sizing:border-box; }
+    body { margin:0; font-family:Inter,Segoe UI,sans-serif; background:var(--bg); color:var(--text); }
+    header { padding:28px 36px; border-bottom:1px solid var(--line); display:flex; justify-content:space-between; align-items:center; }
+    h1,h2 { margin:0; } h1 { font-size:23px; } h2 { font-size:16px; margin-bottom:16px; }
+    main { max-width:1400px; margin:auto; padding:28px 36px 48px; }
+    .grid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:16px; margin-bottom:16px; }
+    .card { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:18px; }
+    .metric { color:var(--muted); font-size:13px; } .value { display:block; margin-top:8px; font-size:26px; font-weight:700; }
+    .panels { display:grid; grid-template-columns:1fr 1fr; gap:16px; }
+    .wide { grid-column:1/-1; }
+    table { width:100%; border-collapse:collapse; font-size:13px; }
+    th,td { text-align:left; padding:10px 8px; border-bottom:1px solid var(--line); }
+    th { color:var(--muted); font-weight:600; } tr:last-child td { border-bottom:0; }
+    .status { border-radius:999px; padding:4px 8px; font-size:11px; font-weight:700; }
+    .SUCCESS { background:#173d37; color:var(--cyan); } .FAILED { background:#4a252b; color:var(--red); } .PENDING { background:#493d22; color:var(--amber); }
+    .flag { color:var(--amber); } .reason { max-width:430px; color:var(--muted); }
+    .flash { background:#173d37; color:var(--cyan); border:1px solid #2b665d; border-radius:8px; padding:10px 14px; margin-bottom:16px; }
+    .management { margin-top:16px; } details { border-bottom:1px solid var(--line); } details:last-child { border-bottom:0; }
+    summary { cursor:pointer; padding:14px 0; font-weight:700; } details[open] summary { color:var(--cyan); }
+    .editor { overflow-x:auto; } .editor form { display:grid; grid-template-columns:repeat(4,minmax(150px,1fr)); gap:8px; align-items:end; padding:8px 0 14px; }
+    .editor form .wide-field { grid-column:span 2; } label { color:var(--muted); font-size:11px; display:block; margin-bottom:5px; }
+    input,select,textarea,button { width:100%; border:1px solid var(--line); border-radius:6px; background:#0b1626; color:var(--text); padding:8px; font:inherit; }
+    textarea { min-height:70px; resize:vertical; } button { cursor:pointer; background:#183451; border-color:#345b80; font-weight:700; } button.danger { background:#4a252b; border-color:#7a3e47; }
+    .actions { display:flex; gap:8px; } .create-form { margin:12px 0 18px; padding:12px; border:1px solid var(--line); border-radius:8px; }
+    .create-form form { grid-template-columns:repeat(6,minmax(120px,1fr)); }
+    @media(max-width:900px) { .grid{grid-template-columns:1fr 1fr} .panels{grid-template-columns:1fr} .wide{grid-column:auto} main{padding:20px} header{padding:20px} }
+  </style>
+</head>
+<body>
+  <header><h1>Banking Transaction Monitor</h1><span class="metric">Live PostgreSQL data</span></header>
+  <main>
+    {% with messages = get_flashed_messages() %}
+      {% if messages %}{% for message in messages %}<div class="flash">{{ message }}</div>{% endfor %}{% endif %}
+    {% endwith %}
+    <section class="grid">
+      <div class="card"><span class="metric">Total transactions</span><strong class="value">{{ totals.total_transactions }}</strong></div>
+      <div class="card"><span class="metric">Successful value</span><strong class="value">{{ "{:,.2f}".format(totals.successful_amount) }}</strong></div>
+      {% for row in summary %}
+      <div class="card"><span class="metric">{{ row.transaction_status }} transactions</span><strong class="value">{{ row.transaction_count }}</strong></div>
+      {% endfor %}
+    </section>
+    <section class="panels">
+      <div class="card wide">
+        <h2>Recent transactions</h2>
+        <table>
+          <thead><tr><th>ID</th><th>Customer</th><th>Account</th><th>Time</th><th>Type</th><th>Amount</th><th>Channel</th><th>Status</th></tr></thead>
+          <tbody>{% for row in transactions %}<tr>
+            <td>{{ row.transaction_id }}</td><td>{{ row.full_name }}</td><td>{{ row.account_id }}</td>
+            <td>{{ row.transaction_ts.strftime("%Y-%m-%d %H:%M") }}</td><td>{{ row.transaction_type }}</td>
+            <td>{{ "{:,.2f}".format(row.amount) }}</td><td>{{ row.channel }}</td>
+            <td><span class="status {{ row.transaction_status }}">{{ row.transaction_status }}</span></td>
+          </tr>{% endfor %}</tbody>
+        </table>
+      </div>
+      <div class="card">
+        <h2>Customer activity</h2>
+        <table><thead><tr><th>Customer</th><th>Transactions</th><th>Successful value</th></tr></thead>
+        <tbody>{% for row in customers %}<tr><td>{{ row.full_name }}</td><td>{{ row.txn_count }}</td><td>{{ "{:,.2f}".format(row.successful_amount) }}</td></tr>{% endfor %}</tbody></table>
+      </div>
+      <div class="card">
+        <h2>Risk review queue</h2>
+        <table><thead><tr><th>Transaction</th><th>Type</th><th>Reason</th><th>Status</th></tr></thead>
+        <tbody>{% for row in risk_flags %}<tr><td>{{ row.transaction_id }}</td><td class="flag">{{ row.flag_type }}</td><td class="reason">{{ row.flag_reason }}</td><td>{{ row.review_status }}</td></tr>{% endfor %}</tbody></table>
+      </div>
+    </section>
+    <section class="card management">
+      <h2>Data management</h2>
+      <details>
+        <summary>Customers</summary>
+        <div class="editor">
+          {% for row in customer_records %}
+          <form method="post" action="/customers/{{ row.customer_id }}">
+            <div><label>Customer ID</label><input value="{{ row.customer_id }}" disabled></div>
+            <div><label>Full name</label><input name="full_name" value="{{ row.full_name }}" required></div>
+            <div><label>Email</label><input name="email" type="email" value="{{ row.email or '' }}"></div>
+            <div><label>Phone</label><input name="phone" value="{{ row.phone or '' }}"></div>
+            <div><label>City</label><input name="city" value="{{ row.city or '' }}"></div>
+            <div><label>Date of birth</label><input name="date_of_birth" type="date" value="{{ row.date_of_birth }}"></div>
+            <div><label>Created at</label><input name="created_at" type="date" value="{{ row.created_at }}" required></div>
+            <div><label>&nbsp;</label><button type="submit">Save customer</button></div>
+          </form>
+          {% endfor %}
+        </div>
+      </details>
+      <details>
+        <summary>Accounts</summary>
+        <div class="editor">
+          <div class="create-form">
+            <form method="post" action="/accounts">
+              <div><label>Account ID</label><input name="account_id" type="number" required></div>
+              <div><label>Customer</label><select name="customer_id">{% for c in customer_records %}<option value="{{ c.customer_id }}">{{ c.full_name }}</option>{% endfor %}</select></div>
+              <div><label>Type</label><select name="account_type"><option>SAVINGS</option><option>CURRENT</option></select></div>
+              <div><label>Status</label><select name="account_status"><option>ACTIVE</option><option>INACTIVE</option><option>CLOSED</option></select></div>
+              <div><label>Opened at</label><input name="opened_at" type="date" required></div>
+              <div><label>Opening balance</label><input name="opening_balance" type="number" min="0" step="0.01" required></div>
+              <div><label>&nbsp;</label><button type="submit">Create account</button></div>
+            </form>
+          </div>
+          {% for row in account_records %}
+          <form method="post" action="/accounts/{{ row.account_id }}">
+            <div><label>Account ID</label><input value="{{ row.account_id }}" disabled></div>
+            <div><label>Customer</label><select name="customer_id">{% for c in customer_records %}<option value="{{ c.customer_id }}" {% if c.customer_id == row.customer_id %}selected{% endif %}>{{ c.full_name }}</option>{% endfor %}</select></div>
+            <div><label>Type</label><select name="account_type"><option {% if row.account_type == 'SAVINGS' %}selected{% endif %}>SAVINGS</option><option {% if row.account_type == 'CURRENT' %}selected{% endif %}>CURRENT</option></select></div>
+            <div><label>Status</label><select name="account_status"><option {% if row.account_status == 'ACTIVE' %}selected{% endif %}>ACTIVE</option><option {% if row.account_status == 'INACTIVE' %}selected{% endif %}>INACTIVE</option><option {% if row.account_status == 'CLOSED' %}selected{% endif %}>CLOSED</option></select></div>
+            <div><label>Opened at</label><input name="opened_at" type="date" value="{{ row.opened_at }}" required></div>
+            <div><label>Opening balance</label><input name="opening_balance" type="number" min="0" step="0.01" value="{{ row.opening_balance }}" required></div>
+            <div><label>&nbsp;</label><button type="submit">Save account</button></div>
+          </form>
+          {% endfor %}
+        </div>
+      </details>
+      <details open>
+        <summary>Transactions</summary>
+        <div class="editor">
+          <div class="create-form">
+            <form method="post" action="/transactions">
+              <div><label>Transaction ID</label><input name="transaction_id" type="number" required></div>
+              <div><label>Account</label><select name="account_id">{% for a in account_records %}<option value="{{ a.account_id }}">{{ a.account_id }}</option>{% endfor %}</select></div>
+              <div><label>Timestamp</label><input name="transaction_ts" type="datetime-local" required></div>
+              <div><label>Type</label><select name="transaction_type"><option>DEPOSIT</option><option>WITHDRAWAL</option><option>TRANSFER</option><option>PAYMENT</option></select></div>
+              <div><label>Amount</label><input name="amount" type="number" step="0.01" required></div>
+              <div><label>Channel</label><input name="channel"></div>
+              <div class="wide-field"><label>Counterparty</label><input name="counterparty"></div>
+              <div><label>Status</label><select name="transaction_status"><option>SUCCESS</option><option>FAILED</option><option>PENDING</option></select></div>
+              <div><label>&nbsp;</label><button type="submit">Create transaction</button></div>
+            </form>
+          </div>
+          {% for row in transaction_records %}
+          <form method="post" action="/transactions/{{ row.transaction_id }}">
+            <div><label>Transaction ID</label><input value="{{ row.transaction_id }}" disabled></div>
+            <div><label>Account</label><select name="account_id">{% for a in account_records %}<option value="{{ a.account_id }}" {% if a.account_id == row.account_id %}selected{% endif %}>{{ a.account_id }}</option>{% endfor %}</select></div>
+            <div><label>Timestamp</label><input name="transaction_ts" type="datetime-local" value="{{ row.transaction_ts.strftime('%Y-%m-%dT%H:%M') }}" required></div>
+            <div><label>Type</label><select name="transaction_type"><option {% if row.transaction_type == 'DEPOSIT' %}selected{% endif %}>DEPOSIT</option><option {% if row.transaction_type == 'WITHDRAWAL' %}selected{% endif %}>WITHDRAWAL</option><option {% if row.transaction_type == 'TRANSFER' %}selected{% endif %}>TRANSFER</option><option {% if row.transaction_type == 'PAYMENT' %}selected{% endif %}>PAYMENT</option></select></div>
+            <div><label>Amount</label><input name="amount" type="number" step="0.01" value="{{ row.amount }}" required></div>
+            <div><label>Channel</label><input name="channel" value="{{ row.channel or '' }}"></div>
+            <div class="wide-field"><label>Counterparty</label><input name="counterparty" value="{{ row.counterparty or '' }}"></div>
+            <div><label>Status</label><select name="transaction_status"><option {% if row.transaction_status == 'SUCCESS' %}selected{% endif %}>SUCCESS</option><option {% if row.transaction_status == 'FAILED' %}selected{% endif %}>FAILED</option><option {% if row.transaction_status == 'PENDING' %}selected{% endif %}>PENDING</option></select></div>
+            <div class="actions"><button type="submit">Save</button><button class="danger" type="submit" formaction="/transactions/{{ row.transaction_id }}/delete" formmethod="post" onclick="return confirm('Delete this transaction and its risk flags?')">Delete</button></div>
+          </form>
+          {% endfor %}
+        </div>
+      </details>
+      <details>
+        <summary>Risk flags</summary>
+        <div class="editor">
+          {% for row in risk_records %}
+          <form method="post" action="/risk-flags/{{ row.flag_id }}">
+            <div><label>Flag ID</label><input value="{{ row.flag_id }}" disabled></div>
+            <div><label>Transaction</label><input name="transaction_id" type="number" value="{{ row.transaction_id }}" required></div>
+            <div><label>Flag type</label><input name="flag_type" value="{{ row.flag_type }}" required></div>
+            <div><label>Review status</label><select name="review_status"><option {% if row.review_status == 'PENDING' %}selected{% endif %}>PENDING</option><option {% if row.review_status == 'REVIEWED' %}selected{% endif %}>REVIEWED</option><option {% if row.review_status == 'CLOSED' %}selected{% endif %}>CLOSED</option></select></div>
+            <div class="wide-field"><label>Reason</label><textarea name="flag_reason" required>{{ row.flag_reason }}</textarea></div>
+            <div><label>&nbsp;</label><button type="submit">Save risk flag</button></div>
+          </form>
+          {% endfor %}
+        </div>
+      </details>
+    </section>
+  </main>
+</body>
+</html>
