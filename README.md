@@ -4,6 +4,8 @@
 **Type:** Educational portfolio project
 **Data:** Entirely fictional sample data
 
+**Live dashboard:** [Open the Banking Transaction Monitor](https://diptesh-banking-monitor.streamlit.app/)
+
 ## Overview
 
 This project models a small banking environment and uses SQL to analyse transaction activity, identify records that may need review, and produce operational reports.
